@@ -3,7 +3,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Gestión Gráfica</title>
 <style>
 :root{--bg:#f3f5f9;--card:#fff;--ink:#172033;--muted:#778196;--blue:#315cf5;--line:#e7eaf1}
@@ -58,7 +58,58 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:12px 9px
 #listaPresupuestos tr:hover{background:#f8faff}
 @media(max-width:720px){#formPresupuesto{padding:15px}#presupuestoForm .formgrid{gap:10px}#resumenCalculo{grid-template-columns:1fr}#calculo{font-size:26px}#itemsPresupuesto input,#itemsPresupuesto select{min-width:112px}}
 
-.liq-fotos{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.liq-fotos span{position:relative}.liq-fotos img{width:76px;height:64px;object-fit:cover;border-radius:6px;border:1px solid #ddd}.liq-fotos button{padding:3px 7px!important}.liq-item{background:#fbfcff;border:1px solid #dfe5f1}@media(max-width:720px){.liq-item{padding:12px}.liq-item .toolbar{align-items:center}.liq-item .formgrid{grid-template-columns:1fr}.liq-item .field.full{grid-column:auto}#itemsLiquidacion input{min-height:44px}}\n@media print{header,nav,.no-print{display:none!important}body{background:white}main{padding:0}.card{border:0}}
+.liq-fotos{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.liq-fotos span{position:relative}.liq-fotos img{width:76px;height:64px;object-fit:cover;border-radius:6px;border:1px solid #ddd}.liq-fotos button{padding:3px 7px!important}.liq-item{background:#fbfcff;border:1px solid #dfe5f1}@media(max-width:720px){.liq-item{padding:12px}.liq-item .toolbar{align-items:center}.liq-item .formgrid{grid-template-columns:1fr}.liq-item .field.full{grid-column:auto}#itemsLiquidacion input{min-height:44px}}\n/* Ajustes de experiencia móvil iOS */
+@media(max-width:720px){
+ html{-webkit-text-size-adjust:100%;scroll-padding-bottom:calc(82px + env(safe-area-inset-bottom))}
+ body{padding-bottom:calc(82px + env(safe-area-inset-bottom));overscroll-behavior-y:contain}
+ header{padding:13px 15px;min-height:66px;gap:8px}
+ header h1{font-size:19px}
+ header p{font-size:11px}
+ header>button{padding:10px 11px;font-size:13px;white-space:nowrap}
+ .logo{padding:9px;border-radius:10px;margin-right:8px}
+ main{padding:12px 11px calc(18px + env(safe-area-inset-bottom))}
+ nav#nav{position:fixed;z-index:50;left:0;right:0;bottom:0;margin:0;padding:8px 7px calc(8px + env(safe-area-inset-bottom));background:rgba(255,255,255,.97);border-top:1px solid #dfe4ee;box-shadow:0 -5px 20px rgba(23,32,51,.10);display:flex;flex-wrap:nowrap;gap:5px;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+ nav#nav::-webkit-scrollbar{display:none}
+ nav#nav button{flex:0 0 auto;min-height:44px;padding:9px 12px;border-radius:10px;font-size:12px;white-space:nowrap}
+ nav#nav button.active{box-shadow:0 3px 10px rgba(49,92,245,.22)}
+ .card{padding:14px;border-radius:12px;margin-bottom:12px}
+ .toolbar{align-items:stretch;gap:9px}
+ .toolbar h2{margin:0;align-self:center;font-size:19px}
+ .toolbar>.primary,.toolbar>button{min-height:44px}
+ .stats{gap:9px}
+ .stats .card{padding:12px}
+ .stat-label{font-size:12px}
+ .stat-number{font-size:19px}
+ input,select,textarea{font-size:16px;min-height:46px;padding:11px 12px}
+ textarea{min-height:88px}
+ button,.btn{min-height:42px;touch-action:manipulation}
+ .actions{gap:8px}
+ .actions button{min-height:40px;padding:9px 11px;font-size:13px}
+ .tablewrap{margin-left:-4px;margin-right:-4px;padding:0 4px;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+ table{min-width:600px}
+ th,td{padding:10px 8px;font-size:12px}
+ #formPresupuesto{padding:13px}
+ #formPresupuesto>h3{font-size:19px}
+ #presupuestoForm .field{padding:11px}
+ #presupuestoForm .field.full{padding:12px}
+ #itemsPresupuesto{min-width:620px}
+ #itemsPresupuesto input,#itemsPresupuesto select{min-width:105px;font-size:16px}
+ #presupuestoForm .actions{position:sticky;bottom:calc(65px + env(safe-area-inset-bottom));z-index:5;background:rgba(255,255,255,.96);padding:9px 0;border-top:1px solid #e7eaf1}
+ #presupuestoForm .actions button{flex:1;padding:12px 10px}
+ #resumenCalculo{grid-template-columns:1fr}
+ #calculo{font-size:27px}
+ .liq-item{padding:11px}
+ .liq-item .field{margin-bottom:10px}
+ .liq-fotos img{width:84px;height:72px}
+ .page{min-width:0}
+}
+@media(max-width:380px){
+ header h1{font-size:17px}
+ nav#nav button{padding:8px 10px;font-size:11px}
+ main{padding-left:9px;padding-right:9px}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media print{header,nav,.no-print{display:none!important}body{background:white}main{padding:0}.card{border:0}}
 </style>
 </head>
 <body>
