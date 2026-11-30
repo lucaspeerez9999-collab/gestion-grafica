@@ -58,7 +58,27 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:12px 9px
 #listaPresupuestos tr:hover{background:#f8faff}
 @media(max-width:720px){#formPresupuesto{padding:15px}#presupuestoForm .formgrid{gap:10px}#resumenCalculo{grid-template-columns:1fr}#calculo{font-size:26px}#itemsPresupuesto input,#itemsPresupuesto select{min-width:112px}}
 
-.liq-fotos{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.liq-fotos span{position:relative}.liq-fotos img{width:76px;height:64px;object-fit:cover;border-radius:6px;border:1px solid #ddd}.liq-fotos button{padding:3px 7px!important}.liq-item{background:#fbfcff;border:1px solid #dfe5f1}@media(max-width:720px){.liq-item{padding:12px}.liq-item .toolbar{align-items:center}.liq-item .formgrid{grid-template-columns:1fr}.liq-item .field.full{grid-column:auto}#itemsLiquidacion input{min-height:44px}}\n/* Ajustes de experiencia móvil iOS */
+.liq-fotos{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.liq-fotos span{position:relative}.liq-fotos img{width:76px;height:64px;object-fit:cover;border-radius:6px;border:1px solid #ddd}.liq-fotos button{padding:3px 7px!important}.liq-item{background:#fbfcff;border:1px solid #dfe5f1}@media(max-width:720px){.liq-item{padding:12px}.liq-item .toolbar{align-items:center}.liq-item .formgrid{grid-template-columns:1fr}.liq-item .field.full{grid-column:auto}#itemsLiquidacion input{min-height:44px}}\n/* Corrección de ancho y navegación iOS */
+@media screen and (max-width:720px){
+ html,body{width:100%;max-width:100%;overflow-x:hidden}
+ header,main,.page,.toolbar,.card,#formPresupuesto,#presupuestoForm,.formgrid{min-width:0;max-width:100%}
+ header{width:100%;box-sizing:border-box}
+ main{width:100%;box-sizing:border-box}
+ .page{width:100%;overflow:visible}
+ .formgrid{display:grid;grid-template-columns:minmax(0,1fr)!important}
+ .formgrid>.field,.field,.field.full{min-width:0;width:100%;max-width:100%}
+ #formPresupuesto{width:100%;max-width:100%;overflow:hidden}
+ #presupuestoForm{width:100%;max-width:100%;min-width:0}
+ #presupuestoForm .field{min-width:0;max-width:100%}
+ #presupuestoForm input,#presupuestoForm select,#presupuestoForm textarea{width:100%;max-width:100%;min-width:0}
+ #presupuestoForm .tablewrap{display:block;width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+ #itemsPresupuesto{width:620px;min-width:620px}
+ #presupuestoForm .field.full{overflow:hidden}
+ nav#nav{position:fixed!important;display:flex!important;flex-wrap:nowrap!important;left:0!important;right:0!important;bottom:0!important;top:auto!important;width:100%!important;max-width:100%!important;z-index:9999!important;overflow-x:auto!important;overflow-y:hidden!important;white-space:nowrap!important;margin:0!important;padding:8px 8px calc(8px + env(safe-area-inset-bottom))!important;background:rgba(255,255,255,.98)!important;border-top:1px solid #dfe4ee!important;box-shadow:0 -5px 20px rgba(23,32,51,.12)!important;-webkit-overflow-scrolling:touch}
+ nav#nav button{flex:0 0 auto!important;white-space:nowrap!important}
+ body{padding-bottom:calc(82px + env(safe-area-inset-bottom))!important}
+}
+/* Ajustes de experiencia móvil iOS */
 @media(max-width:720px){
  html{-webkit-text-size-adjust:100%;scroll-padding-bottom:calc(82px + env(safe-area-inset-bottom))}
  body{padding-bottom:calc(82px + env(safe-area-inset-bottom));overscroll-behavior-y:contain}
