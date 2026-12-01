@@ -141,6 +141,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:12px 9px
 <nav class="no-print" id="nav">
 <button class="active" data-page="inicio">Inicio</button>
 <button data-page="clientes">Clientes</button>
+<button data-page="precios">Precios fijos</button>
 <button data-page="presupuestos">Presupuestos</button>
 <button data-page="trabajos">Órdenes de trabajo</button>
 <button data-page="liquidaciones">Trabajos realizados</button>
@@ -168,9 +169,9 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:12px 9px
 <div class="field"><label>CUIT</label><input name="cuit"></div>
 <div class="field full"><label>Dirección / notas</label><input name="notas"></div>
 </div><div class="actions"><button class="primary">Guardar cliente</button><button type="button" onclick="cerrar('formCliente')">Cancelar</button></div></form></div>
-<div class="card"><input id="buscarCliente" placeholder="Buscar cliente..." oninput="renderClientes()"><div class="tablewrap"><table><thead><tr><th>Nombre</th><th>Contacto</th><th>CUIT</th><th></th></tr></thead><tbody id="listaClientes"></tbody></table></div></div>
+<div class="card"><input id="buscarCliente" placeholder="Buscar cliente..." oninput="renderClientes()"><div class="tablewrap"><table><thead><tr><th>Nombre</th><th>Contacto</th><th>CUIT</th><th>Acciones</th></tr></thead><tbody id="listaClientes"></tbody></table></div></div><div id="fichaCliente" class="card hidden"></div>
 </section>
-<section id="presupuestos" class="page hidden">
+<section id="precios" class="page hidden"><div class="toolbar"><h2>Precios fijos</h2><button class="primary" onclick="nuevoPrecio()">+ Nuevo precio</button></div><div class="card"><p class="note">Tarifas editables. Los cambios no modifican presupuestos anteriores.</p><div id="formPrecio" class="hidden"><form id="precioForm"><div class="formgrid"><div class="field"><label>Servicio / producto *</label><input name="nombre" required></div><div class="field"><label>Categoría</label><input name="categoria"></div><div class="field"><label>Unidad</label><select name="unidad"><option>m²</option><option>m</option><option>ml</option><option>u.</option><option>hora</option><option>global</option></select></div><div class="field"><label>Precio unitario ($) *</label><input name="precio" type="number" min="0" step="0.01" required></div></div><div class="actions"><button class="primary">Guardar precio</button><button type="button" onclick="cerrar('formPrecio')">Cancelar</button></div></form></div><div class="tablewrap"><table><thead><tr><th>Servicio / producto</th><th>Categoría</th><th>Unidad</th><th>Precio</th><th>Acciones</th></tr></thead><tbody id="listaPrecios"></tbody></table></div></div></section><section id="presupuestos" class="page hidden">
 <div class="toolbar"><h2>Presupuestos</h2><button class="primary" onclick="formularioPresupuesto()">+ Nuevo presupuesto</button></div>
 <div id="formPresupuesto" class="card hidden">
 <h3>Nuevo presupuesto <span class="badge">Cotización</span></h3><form id="presupuestoForm">
@@ -179,7 +180,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:12px 9px
 <div class="field"><label>Fecha</label><input name="fecha" type="date" required></div>
 <div class="field"><label>Descripción del trabajo *</label><input name="descripcion" required placeholder="Ej. Cartel corpóreo retroiluminado"></div>
 <div class="field"><label>Medidas</label><input name="medidas" placeholder="Ej. 3,40 x 0,88 m"></div>
-<div class="field full"><label>Detalle de trabajos y materiales</label><p class="note">Agregá cada tarea o material con su cantidad, unidad y precio.</p>
+<div class="field full"><label>Detalle de trabajos y materiales</label><p class="note">Agregá cada tarea o material con su cantidad, unidad y precio.</p><div class="formgrid"><div class="field"><label>Agregar desde precios fijos</label><select id="precioRapido"><option value="">Elegir precio guardado...</option></select></div><div class="field" style="align-self:end"><button type="button" onclick="agregarPrecioAlPresupuesto()">+ Usar precio seleccionado</button></div></div>
 <div class="tablewrap"><table><thead><tr><th>Descripción</th><th style="min-width:90px">Cantidad</th><th style="min-width:100px">Unidad</th><th style="min-width:130px">Precio unitario</th><th>Total</th><th></th></tr></thead><tbody id="itemsPresupuesto"></tbody></table></div>
 <button type="button" onclick="agregarItem()" style="margin-top:10px">+ Agregar renglón</button></div>
 <div class="field"><label>Ganancia interna (%)</label><input name="ganancia" type="number" min="0" step="0.1" value="30"></div>
@@ -248,7 +249,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:12px 9px
 </main>
 <script>
 const key='gestionGrafica_v1';
-let db={clientes:[],presupuestos:[],trabajos:[],gastos:[],liquidaciones:[]};
+let db={clientes:[],presupuestos:[],trabajos:[],gastos:[],liquidaciones:[],precios:[]};
 try{const saved=localStorage.getItem(key);if(saved)db={...db,...JSON.parse(saved)}}catch(e){}
 const $=id=>document.getElementById(id);
 const money=n=>new Intl.NumberFormat('es-AR',{style:'currency',currency:'ARS',maximumFractionDigits:2}).format(Number(n)||0);
@@ -260,6 +261,8 @@ function cerrar(id){$(id).classList.add('hidden')}
 function abrir(id){$(id).classList.remove('hidden')}
 $('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-page]');if(!b)return;document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));$(b.dataset.page).classList.remove('hidden');document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));render()});
 function formularioCliente(){ $('clienteForm').reset();abrir('formCliente')}
+function verCliente(ident){const c=db.clientes.find(x=>x.id===ident);if(!c)return;const ps=db.presupuestos.filter(p=>p.cliente===ident),ls=db.liquidaciones.filter(l=>l.cliente===ident);$('fichaCliente').innerHTML='<div class="toolbar"><h3>'+esc(c.nombre)+'</h3><button onclick="cerrar(\'fichaCliente\')">Cerrar ficha</button></div><p class="note">'+esc(c.telefono||'')+' · '+esc(c.email||'')+' · CUIT '+esc(c.cuit||'')+'</p><h3>Presupuestos</h3>'+(ps.map(p=>'<div class="card"><b>#'+esc(p.numero)+' · '+esc(p.descripcion)+'</b><p>'+esc(p.fecha)+' · '+money(p.total)+' · '+esc(p.estado)+'</p><button onclick="editarPresupuesto(\''+p.id+'\')">Abrir presupuesto</button></div>').join('')||'<p class="empty">Sin presupuestos.</p>')+'<h3>Trabajos e instalaciones</h3>'+(ls.map(l=>'<div class="card"><b>'+esc(l.periodo)+' · '+esc(l.obra||'')+'</b>'+(l.trabajos||[]).map((t,i)=>'<div style="padding:10px;border-top:1px solid #e7eaf1"><b>'+esc(t.descripcion)+'</b><p>'+esc(t.medidas||'')+' · '+money(t.precio)+'</p><p class="note">Gastos: '+money((t.gastos||[]).reduce((a,g)=>a+(Number(g.importe)||0),0))+' · Pagado: '+money((t.gastos||[]).filter(g=>g.estado==='Pagado').reduce((a,g)=>a+(Number(g.importe)||0),0))+' · Pendiente: '+money((t.gastos||[]).filter(g=>g.estado!=='Pagado').reduce((a,g)=>a+(Number(g.importe)||0),0))+'</p><button onclick="abrirGastosTrabajo(\''+l.id+'\','+i+')">Ver / cargar gastos de esta instalación</button></div>').join('')+'</div>').join('')||'<p class="empty">Todavía no hay trabajos realizados.</p>');abrir('fichaCliente');$('fichaCliente').scrollIntoView({behavior:'smooth',block:'start'})}
+function abrirGastosTrabajo(liqId,idx){editarLiquidacion(liqId);setTimeout(()=>{const el=document.querySelectorAll('#itemsLiquidacion .liq-item')[idx];if(el)el.scrollIntoView({behavior:'smooth',block:'start')},80)}
 let presupuestoItems=[];
 let presupuestoCostos=[];
 let presupuestoEditandoId=null;
@@ -313,7 +316,7 @@ $('trabajoForm').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);
 $('gastoForm').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);db.gastos.push({id:id(),tipo:f.get('tipo'),fecha:f.get('fecha'),concepto:f.get('concepto'),importe:Number(f.get('importe'))});e.target.reset();cerrar('formGasto');save()};
 function borrar(tipo,ident){if(confirm('¿Eliminar este registro?')){if(tipo==='liquidaciones'){db.gastos=db.gastos.filter(g=>!(g.origen==='trabajo'&&g.origenId===ident))}db[tipo]=db[tipo].filter(x=>x.id!==ident);save()}}
 function clienteNombre(ident){return db.clientes.find(c=>c.id===ident)?.nombre||'Sin asignar'}
-function renderClientes(){const q=($('buscarCliente')?.value||'').toLowerCase();$('listaClientes').innerHTML=db.clientes.filter(c=>(c.nombre+' '+c.telefono+' '+c.cuit).toLowerCase().includes(q)).map(c=>`<tr><td><b>${esc(c.nombre)}</b><br><span class="note">${esc(c.email)}</span></td><td>${esc(c.telefono)}</td><td>${esc(c.cuit)}</td><td><button class="danger" onclick="borrar('clientes','${c.id}')">Eliminar</button></td></tr>`).join('')||'<tr><td colspan="4" class="empty">Todavía no hay clientes.</td></tr>'}
+function renderClientes(){const q=($('buscarCliente')?.value||'').toLowerCase();$('listaClientes').innerHTML=db.clientes.filter(c=>(c.nombre+' '+c.telefono+' '+c.cuit).toLowerCase().includes(q)).map(c=>`<tr><td><b>${esc(c.nombre)}</b><br><span class="note">${esc(c.email)}</span></td><td>${esc(c.telefono)}</td><td>${esc(c.cuit)}</td><td><div class="actions"><button onclick="verCliente('${c.id}')">Ver ficha</button><button class="danger" onclick="borrar('clientes','${c.id}')">Eliminar</button></div></td></tr>`).join('')||'<tr><td colspan="4" class="empty">Todavía no hay clientes.</td></tr>'}
 function renderPresupuestos(){$('listaPresupuestos').innerHTML=[...db.presupuestos].reverse().map(p=>`<tr><td>#${esc(p.numero)}<br>${esc(p.fecha)}</td><td><b>${esc(clienteNombre(p.cliente))}</b><br>${esc(p.descripcion)}<br><span class="note">${esc(p.medidas)}</span></td><td><b>${money(p.total)}</b><br><span class="note">Seña: ${money(p.sena)}</span></td><td><span class="badge">${esc(p.estado)}</span></td><td><div class="actions"><button onclick="imprimirPresupuesto('${p.id}')">Imprimir</button><button onclick="editarPresupuesto('${p.id}')">Modificar</button><button class="danger" onclick="borrar('presupuestos','${p.id}')">Eliminar</button></div></td></tr>`).join('')||'<tr><td colspan="5" class="empty">Todavía no hay presupuestos.</td></tr>'}
 function imprimirPresupuesto(ident){
  const p=db.presupuestos.find(x=>x.id===ident);if(!p)return;
@@ -445,19 +448,26 @@ function imprimirLiquidacion(ident){
  '<div class="bloques"><div><b>FORMA DE PAGO</b><br>□ Efectivo &nbsp; □ Transferencia &nbsp; □ Mercado Pago &nbsp; □ Otro</div><div><b>CONDICIONES / OBSERVACIONES</b><br>'+esc(l.observaciones||'')+'</div></div><div class="firmas"><span>Firma / conformidad del cliente</span><span>Firma responsable</span></div><div class="pie">Detalle de trabajos realizados · '+esc(c.nombre||'')+'</div></main><script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>';
  w.document.open();w.document.write(html);w.document.close();
 }
-function render(){ $('sClientes').textContent=db.clientes.length;$('sPresupuestos').textContent=db.presupuestos.length;$('sTrabajos').textContent=db.trabajos.filter(t=>t.estado!=='Finalizado').length;const saldo=db.gastos.reduce((a,g)=>a+(g.tipo==='Ingreso'?g.importe:-g.importe),0);$('sSaldo').textContent=money(saldo);renderClientes();renderPresupuestos();renderTrabajos();renderGastos();renderLiquidaciones();$('ultimos').innerHTML=[...db.presupuestos].reverse().slice(0,5).map(p=>`<p>${esc(clienteNombre(p.cliente))} — ${esc(p.descripcion)}: <b>${money(p.total)}</b></p>`).join('')||'<p class="empty">Tus presupuestos aparecerán acá.</p>';actualizarSelects()}
+let precioEditando=null;
+function nuevoPrecio(){precioEditando=null;$('precioForm').reset();abrir('formPrecio')}
+function editarPrecio(ident){const p=db.precios.find(x=>x.id===ident);if(!p)return;precioEditando=ident;const f=$('precioForm');f.reset();for(const k of ['nombre','categoria','unidad','precio'])f.elements[k].value=p[k]??'';abrir('formPrecio')}
+$('precioForm').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target),p={id:precioEditando||id(),nombre:f.get('nombre'),categoria:f.get('categoria'),unidad:f.get('unidad'),precio:Number(f.get('precio'))||0};if(precioEditando){const i=db.precios.findIndex(x=>x.id===precioEditando);if(i>=0)db.precios[i]=p}else db.precios.push(p);precioEditando=null;e.target.reset();cerrar('formPrecio');save()};
+function editarPrecioBorrar(ident){if(confirm('¿Eliminar este precio fijo?')){db.precios=db.precios.filter(p=>p.id!==ident);save()}}
+function agregarPrecioAlPresupuesto(){const p=db.precios.find(x=>x.id===$('precioRapido').value);if(!p){alert('Elegí un precio guardado.');return}agregarItem({descripcion:p.nombre,cantidad:1,unidad:p.unidad,precio:Number(p.precio)||0})}
+function renderPrecios(){$('listaPrecios').innerHTML=(db.precios||[]).map(p=>'<tr><td><b>'+esc(p.nombre)+'</b></td><td>'+esc(p.categoria||'')+'</td><td>'+esc(p.unidad||'u.')+'</td><td><b>'+money(p.precio)+'</b></td><td><div class="actions"><button onclick="editarPrecio(\''+p.id+'\')">Modificar</button><button class="danger" onclick="editarPrecioBorrar(\''+p.id+'\')">Eliminar</button></div></td></tr>').join('')||'<tr><td colspan="5" class="empty">Todavía no cargaste precios fijos.</td></tr>';const sel=$('precioRapido');if(sel)sel.innerHTML='<option value="">Elegir precio guardado...</option>'+(db.precios||[]).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.nombre)+' · '+money(p.precio)+' / '+esc(p.unidad)+'</option>').join('')}
+function render(){ $('sClientes').textContent=db.clientes.length;$('sPresupuestos').textContent=db.presupuestos.length;$('sTrabajos').textContent=db.trabajos.filter(t=>t.estado!=='Finalizado').length;const saldo=db.gastos.reduce((a,g)=>a+(g.tipo==='Ingreso'?g.importe:-g.importe),0);$('sSaldo').textContent=money(saldo);renderClientes();renderPresupuestos();renderTrabajos();renderGastos();renderLiquidaciones();renderPrecios();$('ultimos').innerHTML=[...db.presupuestos].reverse().slice(0,5).map(p=>`<p>${esc(clienteNombre(p.cliente))} — ${esc(p.descripcion)}: <b>${money(p.total)}</b></p>`).join('')||'<p class="empty">Tus presupuestos aparecerán acá.</p>';actualizarSelects()}
 function exportar(){const blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='respaldo-gestion-grafica.json';a.click();URL.revokeObjectURL(a.href)}
 function importar(){const file=$('archivo').files[0];if(!file){alert('Elegí primero un archivo JSON.');return}const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!d||!Array.isArray(d.clientes)||!Array.isArray(d.presupuestos)||!Array.isArray(d.trabajos)||!Array.isArray(d.gastos))throw Error();if(!Array.isArray(d.liquidaciones))d.liquidaciones=[];if(confirm('Esto reemplazará los datos actuales. ¿Continuar?')){db=d;save();alert('Respaldo importado.')}}catch(e){alert('El archivo no parece ser un respaldo válido.')}};r.readAsText(file)}
 // Normalizar datos antiguos o incompletos para evitar que un registro previo
 // interrumpa la inicialización de toda la aplicación.
-for (const k of ['clientes','presupuestos','trabajos','gastos','liquidaciones']) {
+for (const k of ['clientes','presupuestos','trabajos','gastos','liquidaciones','precios']) {
   if (!Array.isArray(db[k])) db[k] = [];
 }
 // Publicar acciones antes del primer render: si el render inicial falla,
 // los botones igualmente quedan conectados y se puede seguir diagnosticando.
 Object.assign(window,{
   formularioCliente, formularioPresupuesto, formularioTrabajo, formularioGasto,
-  formularioLiquidacion, editarLiquidacion, abrir, cerrar, borrar, imprimirPresupuesto, agregarCostoEstimado, quitarCostoEstimado, actualizarCostoEstimado, agregarGastoTrabajo, quitarGastoTrabajo, actualizarGastoTrabajo,
+  formularioLiquidacion, editarLiquidacion, abrir, cerrar, borrar, imprimirPresupuesto, verCliente, abrirGastosTrabajo, nuevoPrecio, editarPrecio, editarPrecioBorrar, agregarPrecioAlPresupuesto, agregarCostoEstimado, quitarCostoEstimado, actualizarCostoEstimado, agregarGastoTrabajo, quitarGastoTrabajo, actualizarGastoTrabajo,
   imprimirLiquidacion, agregarItem, quitarItem, actualizarItem,
   actualizarTrabajoLiq, eliminarTrabajoLiq, cargarFotosLiq, quitarFotoLiq,
   cambiarEstadoTrabajo, renderClientes, exportar, importar
