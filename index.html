@@ -187,7 +187,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:12px 9px
 <div class="field"><label>Seña recibida ($)</label><input name="sena" type="number" min="0" step="0.01" value="0"></div>
 <div class="field"><label>IVA</label><select name="ivaActivo" id="ivaActivo"><option value="no">No incluir IVA</option><option value="si">Agregar IVA 21%</option></select></div>
 <div class="field"><label>Estado</label><select name="estado"><option>Pendiente</option><option>Enviado</option><option>Aceptado</option><option>Rechazado</option></select></div>
-<div class="field full"><label>Observaciones / condiciones</label><textarea name="observaciones" rows="2"></textarea></div>
+<div class="field full"><label>Costos estimados internos (no aparecen en el PDF)</label><p class="note">Cargá lo que calculás gastar para realizar este trabajo.</p><div id="costosEstimados"></div><button type="button" onclick="agregarCostoEstimado()">+ Agregar costo estimado</button><div id="resumenCostosEstimados" class="note"></div></div><div class="field full"><label>Observaciones / condiciones</label><textarea name="observaciones" rows="2"></textarea></div>
 </div>
 <div class="card"><div class="stat-label">Resumen del presupuesto</div><div id="resumenCalculo"></div><div class="total" id="calculo">$0</div><div class="note">El IVA se agrega únicamente si seleccionás “Agregar IVA 21%”.</div></div>
 <div class="actions"><button class="primary">Guardar presupuesto</button><button type="button" onclick="cancelarPresupuesto()">Cancelar</button></div>
@@ -237,7 +237,7 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:12px 9px
 <div class="field"><label>Concepto *</label><input name="concepto" required></div>
 <div class="field"><label>Importe ($) *</label><input name="importe" type="number" min="0.01" step="0.01" required></div>
 </div><div class="actions"><button class="primary">Guardar movimiento</button><button type="button" onclick="cerrar('formGasto')">Cancelar</button></div></form></div>
-<div class="card"><div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Tipo</th><th>Concepto</th><th>Importe</th><th></th></tr></thead><tbody id="listaGastos"></tbody></table></div></div>
+<div class="stats"><div class="card"><div class="stat-label">Ingresos registrados</div><div class="stat-number" id="cajaIngresos">$0</div></div><div class="card"><div class="stat-label">Gastos pagados</div><div class="stat-number" id="cajaEgresos">$0</div></div><div class="card"><div class="stat-label">Saldo de caja</div><div class="stat-number" id="cajaSaldo">$0</div></div><div class="card"><div class="stat-label">Gastos pendientes</div><div class="stat-number" id="cajaPendientes">$0</div></div></div><div class="card"><p class="note">Los gastos pendientes no descuentan de caja. Al marcarlos como pagados desde el trabajo, se registran automáticamente como egresos.</p><div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Tipo</th><th>Concepto</th><th>Importe</th><th>Origen</th><th></th></tr></thead><tbody id="listaGastos"></tbody></table></div></div>
 </section>
 <section id="datos" class="page hidden">
 <h2>Respaldo de datos</h2>
@@ -261,10 +261,16 @@ function abrir(id){$(id).classList.remove('hidden')}
 $('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-page]');if(!b)return;document.querySelectorAll('.page').forEach(x=>x.classList.add('hidden'));$(b.dataset.page).classList.remove('hidden');document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));render()});
 function formularioCliente(){ $('clienteForm').reset();abrir('formCliente')}
 let presupuestoItems=[];
+let presupuestoCostos=[];
 let presupuestoEditandoId=null;
-function formularioPresupuesto(){if(!db.clientes.length){alert('Primero registrá un cliente.');return}presupuestoEditandoId=null;$('presupuestoForm').reset();$('presupuestoForm').elements.fecha.value=hoy();$('formPresupuesto').querySelector('h3').innerHTML='Nuevo presupuesto <span class="badge">Cotización</span>';$('presupuestoForm').querySelector('button.primary').textContent='Guardar presupuesto';actualizarSelects();presupuestoItems=[];agregarItem();abrir('formPresupuesto');calcular()}
-function editarPresupuesto(ident){const p=db.presupuestos.find(x=>x.id===ident);if(!p)return;presupuestoEditandoId=ident;actualizarSelects();const form=$('presupuestoForm');form.reset();for(const k of ['cliente','fecha','descripcion','medidas','ganancia','descuento','sena','ivaActivo','estado','observaciones'])if(form.elements[k])form.elements[k].value=p[k]??(k==='ganancia'?30:k==='ivaActivo'?'no':'');presupuestoItems=Array.isArray(p.items)&&p.items.length?p.items.map(it=>({...it})):[{descripcion:p.descripcion||'',cantidad:1,unidad:'global',precio:Number(p.total)||0}];renderItems();calcular();$('formPresupuesto').querySelector('h3').innerHTML='Modificar presupuesto #'+esc(p.numero)+' <span class="badge">Edición</span>';$('presupuestoForm').querySelector('button.primary').textContent='Guardar cambios';abrir('formPresupuesto');$('formPresupuesto').scrollIntoView({behavior:'smooth',block:'start'})}
-function cancelarPresupuesto(){presupuestoEditandoId=null;presupuestoItems=[];$('presupuestoForm').reset();cerrar('formPresupuesto')}
+function formularioPresupuesto(){if(!db.clientes.length){alert('Primero registrá un cliente.');return}presupuestoEditandoId=null;presupuestoCostos=[];$('presupuestoForm').reset();$('presupuestoForm').elements.fecha.value=hoy();$('formPresupuesto').querySelector('h3').innerHTML='Nuevo presupuesto <span class="badge">Cotización</span>';$('presupuestoForm').querySelector('button.primary').textContent='Guardar presupuesto';actualizarSelects();presupuestoItems=[];agregarItem();renderCostosEstimados();abrir('formPresupuesto');calcular()}
+function editarPresupuesto(ident){const p=db.presupuestos.find(x=>x.id===ident);if(!p)return;presupuestoEditandoId=ident;actualizarSelects();const form=$('presupuestoForm');form.reset();for(const k of ['cliente','fecha','descripcion','medidas','ganancia','descuento','sena','ivaActivo','estado','observaciones'])if(form.elements[k])form.elements[k].value=p[k]??(k==='ganancia'?30:k==='ivaActivo'?'no':'');presupuestoItems=Array.isArray(p.items)&&p.items.length?p.items.map(it=>({...it})):[{descripcion:p.descripcion||'',cantidad:1,unidad:'global',precio:Number(p.total)||0}];presupuestoCostos=Array.isArray(p.costosEstimados)?p.costosEstimados.map(x=>({...x})):[];renderItems();renderCostosEstimados();calcular();$('formPresupuesto').querySelector('h3').innerHTML='Modificar presupuesto #'+esc(p.numero)+' <span class="badge">Edición</span>';$('presupuestoForm').querySelector('button.primary').textContent='Guardar cambios';abrir('formPresupuesto');$('formPresupuesto').scrollIntoView({behavior:'smooth',block:'start'})}
+function cancelarPresupuesto(){presupuestoEditandoId=null;presupuestoItems=[];presupuestoCostos=[];$('presupuestoForm').reset();cerrar('formPresupuesto')}
+function agregarCostoEstimado(){presupuestoCostos.push({concepto:'',importe:0});renderCostosEstimados()}
+function quitarCostoEstimado(i){presupuestoCostos.splice(i,1);renderCostosEstimados()}
+function actualizarCostoEstimado(i,k,v){presupuestoCostos[i][k]=k==='importe'?(Number(v)||0):v;actualizarResumenCostosEstimados()}
+function renderCostosEstimados(){const el=$('costosEstimados');if(!el)return;el.innerHTML=presupuestoCostos.map((c,i)=>'<div class="formgrid" style="align-items:end;margin:6px 0"><div class="field"><label>Concepto</label><input value="'+esc(c.concepto)+'" oninput="actualizarCostoEstimado('+i+',\'concepto\',this.value)" placeholder="Materiales, fabricación..."></div><div class="field"><label>Importe estimado ($)</label><input type="number" min="0" step="0.01" value="'+(Number(c.importe)||0)+'" oninput="actualizarCostoEstimado('+i+',\'importe\',this.value)"></div><div class="field"><button type="button" class="danger" onclick="quitarCostoEstimado('+i+')">Quitar</button></div></div>').join('');actualizarResumenCostosEstimados()}
+function actualizarResumenCostosEstimados(){const el=$('resumenCostosEstimados');if(!el)return;const total=presupuestoCostos.reduce((a,c)=>a+(Number(c.importe)||0),0);const venta=Number($('calculo')?.textContent?.replace(/[^0-9,.-]/g,'').replace(/\./g,'').replace(',','.'))||0;el.innerHTML='Total de costos estimados: <b>'+money(total)+'</b> · Ganancia estimada: <b>'+money(venta-total)+'</b>';}
 function formularioTrabajo(){$('trabajoForm').reset();$('trabajoForm').elements.fecha.value=hoy();actualizarSelects();abrir('formTrabajo')}
 function formularioGasto(){$('gastoForm').reset();$('gastoForm').elements.fecha.value=hoy();abrir('formGasto')}
 function actualizarSelects(){for(const name of ['pCliente','tCliente','lCliente']){$(name).innerHTML='<option value="">Sin asignar</option>'+db.clientes.map(c=>`<option value="${esc(c.id)}">${esc(c.nombre)}</option>`).join('')}}
@@ -299,13 +305,13 @@ $('presupuestoForm').onsubmit=e=>{
  const subtotal=items.reduce((a,it)=>a+it.total,0);
  const base=Math.max(0,subtotal*(1+n('ganancia')/100)-n('descuento'));
  const ivaActivo=f.get('ivaActivo')==='si',iva=ivaActivo?base*.21:0,total=base+iva;
- const datos={fecha:f.get('fecha'),cliente:f.get('cliente'),descripcion:f.get('descripcion'),medidas:f.get('medidas'),items,subtotal,materiales:0,mano:0,instalacion:0,otros:0,ganancia:n('ganancia'),descuento:n('descuento'),ivaActivo,iva,sena:n('sena'),total,estado:f.get('estado'),observaciones:f.get('observaciones')};
+ const datos={fecha:f.get('fecha'),cliente:f.get('cliente'),descripcion:f.get('descripcion'),medidas:f.get('medidas'),items,subtotal,materiales:0,mano:0,instalacion:0,otros:0,ganancia:n('ganancia'),descuento:n('descuento'),ivaActivo,iva,sena:n('sena'),total,estado:f.get('estado'),observaciones:f.get('observaciones'),costosEstimados:presupuestoCostos.map(c=>({...c}))};
  if(presupuestoEditandoId){const existente=db.presupuestos.find(x=>x.id===presupuestoEditandoId);if(!existente)return;Object.assign(existente,datos)}else{db.presupuestos.push({id:id(),numero:String(Date.now()).slice(-6),...datos})}
- presupuestoEditandoId=null;e.target.reset();presupuestoItems=[];cerrar('formPresupuesto');save()
+ presupuestoEditandoId=null;e.target.reset();presupuestoItems=[];presupuestoCostos=[];cerrar('formPresupuesto');save()
 };
 $('trabajoForm').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);db.trabajos.push({id:id(),nombre:f.get('nombre'),cliente:f.get('cliente'),fecha:f.get('fecha'),estado:f.get('estado'),notas:f.get('notas')});e.target.reset();cerrar('formTrabajo');save()};
 $('gastoForm').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);db.gastos.push({id:id(),tipo:f.get('tipo'),fecha:f.get('fecha'),concepto:f.get('concepto'),importe:Number(f.get('importe'))});e.target.reset();cerrar('formGasto');save()};
-function borrar(tipo,ident){if(confirm('¿Eliminar este registro?')){db[tipo]=db[tipo].filter(x=>x.id!==ident);save()}}
+function borrar(tipo,ident){if(confirm('¿Eliminar este registro?')){if(tipo==='liquidaciones'){db.gastos=db.gastos.filter(g=>!(g.origen==='trabajo'&&g.origenId===ident))}db[tipo]=db[tipo].filter(x=>x.id!==ident);save()}}
 function clienteNombre(ident){return db.clientes.find(c=>c.id===ident)?.nombre||'Sin asignar'}
 function renderClientes(){const q=($('buscarCliente')?.value||'').toLowerCase();$('listaClientes').innerHTML=db.clientes.filter(c=>(c.nombre+' '+c.telefono+' '+c.cuit).toLowerCase().includes(q)).map(c=>`<tr><td><b>${esc(c.nombre)}</b><br><span class="note">${esc(c.email)}</span></td><td>${esc(c.telefono)}</td><td>${esc(c.cuit)}</td><td><button class="danger" onclick="borrar('clientes','${c.id}')">Eliminar</button></td></tr>`).join('')||'<tr><td colspan="4" class="empty">Todavía no hay clientes.</td></tr>'}
 function renderPresupuestos(){$('listaPresupuestos').innerHTML=[...db.presupuestos].reverse().map(p=>`<tr><td>#${esc(p.numero)}<br>${esc(p.fecha)}</td><td><b>${esc(clienteNombre(p.cliente))}</b><br>${esc(p.descripcion)}<br><span class="note">${esc(p.medidas)}</span></td><td><b>${money(p.total)}</b><br><span class="note">Seña: ${money(p.sena)}</span></td><td><span class="badge">${esc(p.estado)}</span></td><td><div class="actions"><button onclick="imprimirPresupuesto('${p.id}')">Imprimir</button><button onclick="editarPresupuesto('${p.id}')">Modificar</button><button class="danger" onclick="borrar('presupuestos','${p.id}')">Eliminar</button></div></td></tr>`).join('')||'<tr><td colspan="5" class="empty">Todavía no hay presupuestos.</td></tr>'}
@@ -338,7 +344,8 @@ function imprimirPresupuesto(ident){
 }
 function renderTrabajos(){$('listaTrabajos').innerHTML=[...db.trabajos].reverse().map(t=>`<tr><td><b>${esc(t.nombre)}</b><br><span class="note">${esc(t.notas)}</span></td><td>${esc(clienteNombre(t.cliente))}</td><td>${esc(t.fecha)}</td><td><select onchange="cambiarEstadoTrabajo('${t.id}',this.value)">${['Pendiente','En producción','Listo para instalar','Finalizado'].map(s=>`<option ${s===t.estado?'selected':''}>${s}</option>`).join('')}</select></td><td><button class="danger" onclick="borrar('trabajos','${t.id}')">Eliminar</button></td></tr>`).join('')||'<tr><td colspan="5" class="empty">Todavía no hay trabajos.</td></tr>'}
 function cambiarEstadoTrabajo(ident,estado){const t=db.trabajos.find(x=>x.id===ident);if(t){t.estado=estado;save()}}
-function renderGastos(){$('listaGastos').innerHTML=[...db.gastos].reverse().map(g=>`<tr><td>${esc(g.fecha)}</td><td>${esc(g.tipo)}</td><td>${esc(g.concepto)}</td><td>${money(g.importe)}</td><td><button class="danger" onclick="borrar('gastos','${g.id}')">Eliminar</button></td></tr>`).join('')||'<tr><td colspan="5" class="empty">Todavía no hay movimientos.</td></tr>'}
+function sincronizarGastosTrabajo(l){db.gastos=db.gastos.filter(g=>!(g.origen==='trabajo'&&g.origenId===l.id));(l.trabajos||[]).forEach((t,ti)=>(t.gastos||[]).filter(g=>g.estado==='Pagado'&&(Number(g.importe)||0)>0).forEach(g=>db.gastos.push({id:g.id||id(),tipo:'Gasto',fecha:g.fecha||l.fecha,concepto:(g.concepto||'Gasto de trabajo')+' · '+(t.descripcion||'Trabajo'),importe:Number(g.importe)||0,origen:'trabajo',origenId:l.id,origenTrabajo:ti,cliente:l.cliente})));}
+function renderGastos(){const ingresos=db.gastos.filter(g=>g.tipo==='Ingreso').reduce((a,g)=>a+(Number(g.importe)||0),0);const egresos=db.gastos.filter(g=>g.tipo==='Gasto').reduce((a,g)=>a+(Number(g.importe)||0),0);const pendientes=db.liquidaciones.reduce((a,l)=>a+(l.trabajos||[]).reduce((b,t)=>b+(t.gastos||[]).filter(g=>g.estado!=='Pagado').reduce((c,g)=>c+(Number(g.importe)||0),0),0),0);if($('cajaIngresos'))$('cajaIngresos').textContent=money(ingresos);if($('cajaEgresos'))$('cajaEgresos').textContent=money(egresos);if($('cajaSaldo'))$('cajaSaldo').textContent=money(ingresos-egresos);if($('cajaPendientes'))$('cajaPendientes').textContent=money(pendientes);$('listaGastos').innerHTML=[...db.gastos].reverse().map(g=>'<tr><td>'+esc(g.fecha)+'</td><td>'+esc(g.tipo)+'</td><td>'+esc(g.concepto)+'</td><td>'+money(g.importe)+'</td><td>'+(g.origen==='trabajo'?'Trabajo vinculado':'Manual')+'</td><td>'+(g.origen==='trabajo'?'<span class="note">Gestionar desde el trabajo</span>':'<button class="danger" onclick="borrar(\'gastos\',\''+g.id+'\')">Eliminar</button>')+'</td></tr>').join('')||'<tr><td colspan="6" class="empty">Todavía no hay movimientos.</td></tr>'}
 
 let trabajosLiq=[];
 let liquidacionEditando=null;
@@ -362,7 +369,7 @@ function editarLiquidacion(ident){
    const el=form.elements.namedItem(k);if(el)el.value=l[k]??'';
   });
   const selector=$('lCliente');if(selector)selector.value=l.cliente||'';
-  trabajosLiq=(Array.isArray(l.trabajos)?l.trabajos:[]).map(t=>({...t,fotos:Array.isArray(t.fotos)?t.fotos.slice():[]}));
+  trabajosLiq=(Array.isArray(l.trabajos)?l.trabajos:[]).map(t=>({...t,fotos:Array.isArray(t.fotos)?t.fotos.slice():[],gastos:Array.isArray(t.gastos)?t.gastos.map(g=>({...g})):[]}));
   if(!trabajosLiq.length)trabajosLiq.push({descripcion:'',medidas:'',cantidad:1,materiales:'',manoObra:'',precio:0,observaciones:'',fotos:[]});
   const titulo=$('tituloFormLiquidacion');if(titulo)titulo.textContent='Modificar liquidación';
   const boton=$('btnGuardarLiquidacion');if(boton)boton.textContent='Guardar cambios';
@@ -375,9 +382,12 @@ function editarLiquidacion(ident){
   alert('No se pudo abrir la liquidación para modificarla: '+(error.message||error));
  }
 }
-function agregarTrabajoLiq(t={descripcion:'',medidas:'',cantidad:1,materiales:'',manoObra:'',precio:0,observaciones:'',fotos:[]}){
- trabajosLiq.push({...t,fotos:Array.isArray(t.fotos)?t.fotos:[]});renderTrabajosLiq();calcularLiquidacion()
+function agregarTrabajoLiq(t={descripcion:'',medidas:'',cantidad:1,materiales:'',manoObra:'',precio:0,observaciones:'',fotos:[],gastos:[]}){
+ trabajosLiq.push({...t,fotos:Array.isArray(t.fotos)?t.fotos:[],gastos:Array.isArray(t.gastos)?t.gastos:[]});renderTrabajosLiq();calcularLiquidacion()
 }
+function agregarGastoTrabajo(i){trabajosLiq[i].gastos=trabajosLiq[i].gastos||[];trabajosLiq[i].gastos.push({id:id(),fecha:hoy(),concepto:'',categoria:'Materiales',importe:0,estado:'Pendiente'});renderTrabajosLiq()}
+function quitarGastoTrabajo(i,j){trabajosLiq[i].gastos.splice(j,1);renderTrabajosLiq()}
+function actualizarGastoTrabajo(i,j,k,v){const g=trabajosLiq[i].gastos[j];g[k]=k==='importe'?(Number(v)||0):v;}
 function eliminarTrabajoLiq(i){trabajosLiq.splice(i,1);renderTrabajosLiq();calcularLiquidacion()}
 function actualizarTrabajoLiq(i,k,v){trabajosLiq[i][k]=['cantidad','precio'].includes(k)?Number(v)||0:v;calcularLiquidacion()}
 function renderTrabajosLiq(){
@@ -390,7 +400,7 @@ function renderTrabajosLiq(){
  <div class="field"><label>Mano de obra</label><input value="${esc(t.manoObra)}" oninput="actualizarTrabajoLiq(${i},'manoObra',this.value)"></div>
  <div class="field"><label>Precio total ($)</label><input type="number" min="0" step="0.01" value="${Number(t.precio)||0}" oninput="actualizarTrabajoLiq(${i},'precio',this.value)"></div>
  <div class="field"><label>Fotos del trabajo</label><input type="file" accept="image/*" multiple onchange="cargarFotosLiq(${i},this)"><div class="note">${t.fotos.length} foto(s) cargada(s)</div><div class="liq-fotos">${t.fotos.map((src,j)=>`<span><img src="${src}" alt="Foto del trabajo"><button type="button" class="danger" onclick="quitarFotoLiq(${i},${j})">×</button></span>`).join('')}</div></div>
- <div class="field full"><label>Observaciones</label><textarea rows="2" oninput="actualizarTrabajoLiq(${i},'observaciones',this.value)">${esc(t.observaciones)}</textarea></div>
+ <div class="field full"><label>Gastos reales de este trabajo</label><p class="note">Solo los gastos marcados como Pagado se registran como egreso de caja.</p><div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Concepto</th><th>Categoría</th><th>Importe</th><th>Estado</th><th></th></tr></thead><tbody>${(t.gastos||[]).map((g,j)=>'<tr><td><input type="date" value="'+esc(g.fecha||hoy())+'" onchange="actualizarGastoTrabajo('+i+','+j+',\'fecha\',this.value)"></td><td><input value="'+esc(g.concepto)+'" oninput="actualizarGastoTrabajo('+i+','+j+',\'concepto\',this.value)" placeholder="Compra de materiales"></td><td><select onchange="actualizarGastoTrabajo('+i+','+j+',\'categoria\',this.value)">'+['Materiales','Fabricación','Mano de obra','Traslado','Instalación','Otros'].map(v=>'<option '+(g.categoria===v?'selected':'')+'>'+v+'</option>').join('')+'</select></td><td><input type="number" min="0" step="0.01" value="'+(Number(g.importe)||0)+'" oninput="actualizarGastoTrabajo('+i+','+j+',\'importe\',this.value)"></td><td><select onchange="actualizarGastoTrabajo('+i+','+j+',\'estado\',this.value)"><option '+(g.estado==='Pagado'?'selected':'')+'>Pagado</option><option '+(g.estado!=='Pagado'?'selected':'')+'>Pendiente</option></select></td><td><button type="button" class="danger" onclick="quitarGastoTrabajo('+i+','+j+')">×</button></td></tr>').join('')}</tbody></table></div><button type="button" onclick="agregarGastoTrabajo('+i+')">+ Agregar gasto</button><p class="note">Total: <b>${money((t.gastos||[]).reduce((a,g)=>a+(Number(g.importe)||0),0))}</b> · Pagado: <b>${money((t.gastos||[]).filter(g=>g.estado==='Pagado').reduce((a,g)=>a+(Number(g.importe)||0),0))}</b> · Pendiente: <b>${money((t.gastos||[]).filter(g=>g.estado!=='Pagado').reduce((a,g)=>a+(Number(g.importe)||0),0))}</b></p></div><div class="field full"><label>Observaciones</label><textarea rows="2" oninput="actualizarTrabajoLiq(${i},'observaciones',this.value)">${esc(t.observaciones)}</textarea></div>
  </div></div>`).join('')
 }
 function cargarFotosLiq(i,input){
@@ -405,9 +415,10 @@ function calcularLiquidacion(){
 $('liquidacionForm').onsubmit=e=>{
  e.preventDefault();const f=new FormData(e.target);if(!trabajosLiq.length||trabajosLiq.some(t=>!t.descripcion.trim())){alert('Completá la descripción de cada trabajo o eliminá los renglones vacíos.');return}
  const total=trabajosLiq.reduce((a,t)=>a+(Number(t.precio)||0),0);
- const registro={id:liquidacionEditando||id(),cliente:f.get('cliente'),periodo:f.get('periodo'),obra:f.get('obra'),contacto:f.get('contacto'),referencia:f.get('referencia'),fecha:f.get('fecha'),adelanto:Number(f.get('adelanto'))||0,observaciones:f.get('observaciones'),trabajos:trabajosLiq.map(t=>({...t,fotos:[...(t.fotos||[])]})),total,saldo:Math.max(0,total-(Number(f.get('adelanto'))||0))};
+ const registro={id:liquidacionEditando||id(),cliente:f.get('cliente'),periodo:f.get('periodo'),obra:f.get('obra'),contacto:f.get('contacto'),referencia:f.get('referencia'),fecha:f.get('fecha'),adelanto:Number(f.get('adelanto'))||0,observaciones:f.get('observaciones'),trabajos:trabajosLiq.map(t=>({...t,fotos:[...(t.fotos||[])],gastos:(t.gastos||[]).map(g=>({...g}))})),total,saldo:Math.max(0,total-(Number(f.get('adelanto'))||0))};
  if(liquidacionEditando){const idx=db.liquidaciones.findIndex(x=>x.id===liquidacionEditando);if(idx>=0)db.liquidaciones[idx]=registro;else db.liquidaciones.push(registro)}
  else db.liquidaciones.push(registro);
+ sincronizarGastosTrabajo(registro);
  liquidacionEditando=null;trabajosLiq=[];e.target.reset();cerrar('formLiquidacion');save()
 };
 function renderLiquidaciones(){
@@ -446,7 +457,7 @@ for (const k of ['clientes','presupuestos','trabajos','gastos','liquidaciones'])
 // los botones igualmente quedan conectados y se puede seguir diagnosticando.
 Object.assign(window,{
   formularioCliente, formularioPresupuesto, formularioTrabajo, formularioGasto,
-  formularioLiquidacion, editarLiquidacion, abrir, cerrar, borrar, imprimirPresupuesto,
+  formularioLiquidacion, editarLiquidacion, abrir, cerrar, borrar, imprimirPresupuesto, agregarCostoEstimado, quitarCostoEstimado, actualizarCostoEstimado, agregarGastoTrabajo, quitarGastoTrabajo, actualizarGastoTrabajo,
   imprimirLiquidacion, agregarItem, quitarItem, actualizarItem,
   actualizarTrabajoLiq, eliminarTrabajoLiq, cargarFotosLiq, quitarFotoLiq,
   cambiarEstadoTrabajo, renderClientes, exportar, importar
